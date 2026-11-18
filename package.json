@@ -1,0 +1,14 @@
+{
+  "name": "responza",
+  "private": true,
+  "description": "Responza – customer support reply templates (React frontend + Express/MongoDB backend)",
+  "scripts": {
+    "install:all": "npm --prefix backend install && npm --prefix frontend install",
+    "dev:backend": "npm --prefix backend run dev",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "reset-admin": "npm --prefix backend run reset-admin",
+    "build": "npm --prefix backend run build && npm --prefix frontend run build",
+    "test": "npm --prefix backend test && npm --prefix frontend test",
+    "typecheck": "npm --prefix backend run typecheck && npm --prefix frontend run typecheck"
+  }
+}
