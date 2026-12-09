@@ -2,9 +2,13 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { authApi } from '@/api/endpoints';
 import { useAuth } from '@/auth/AuthProvider';
+import { PasswordInput } from '@/components/form/PasswordInput';
 import { Tx } from '@/components/Icon';
 import { Modal } from '@/components/Modal';
 import { useToast } from '@/components/Toast';
+import type { Role } from '@/types/api';
+
+const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', agent: 'Agent', support: 'Support' };
 
 export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user, setUser, setToken, logout } = useAuth();
@@ -13,7 +17,7 @@ export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => 
   const [designation, setDesignation] = useState('');
   const [team, setTeam] = useState('');
   const [bad, setBad] = useState(false);
-  const [pw, setPw] = useState({ current: '', next: '' });
+  const [pw, setPw] = useState({ current: '', next: '', confirm: '' });
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -25,7 +29,7 @@ export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => 
       setDesignation(user.designation);
       setTeam(user.team);
       setBad(false);
-      setPw({ current: '', next: '' });
+      setPw({ current: '', next: '', confirm: '' });
     }
   }, [open, user]);
 
@@ -36,10 +40,16 @@ export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => 
       setBad(true);
       return toast('Required: Full name');
     }
+    // Only a typed new password means "change my password". The browser may auto-fill Current password,
+    // and that alone must not stop someone saving their name or team.
+    const changing = !!(pw.next || pw.confirm);
+    if (changing && !pw.current) return toast('To change your password, also fill Current password', 'warn');
+    if (changing && !pw.next) return toast('Type the new password', 'warn');
+    if (changing && pw.next !== pw.confirm) return toast('The new passwords do not match', 'warn');
     setBusy(true);
     try {
       setUser((await authApi.updateProfile({ name: name.trim(), designation: designation.trim(), team: team.trim() })).user);
-      if (pw.current || pw.next) {
+      if (changing) {
         const s = await authApi.changePassword(pw.current, pw.next);
         setToken(s.accessToken);
         setUser(s.user);
@@ -63,12 +73,9 @@ export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => 
           <div>
             <h3 id="pth">My profile</h3>
             <span className="mut" id="psub">
-              {user?.designation || (user?.role === 'admin' ? 'Admin' : '')}
+              {[ROLE_LABEL[user?.role ?? 'agent'], user?.designation].filter(Boolean).join(' · ')}
             </span>
           </div>
-          <button className="sm" aria-label="Close profile" onClick={onClose}>
-            <Tx>✕ Close</Tx>
-          </button>
         </div>
         <div className="pstats" id="pstats">
           <div>
@@ -102,16 +109,32 @@ export function ProfileModal({ open, onClose }: { open: boolean; onClose: () => 
             <input id="pt" placeholder="e.g. Customer Support" value={team} onChange={(e) => setTeam(e.target.value)} />
           </div>
         </div>
-        <div className="two2">
-          <div>
-            <label htmlFor="pcur">Current password</label>
-            <input id="pcur" type="password" autoComplete="current-password" placeholder="Only to change it" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
+        <fieldset className="pwsec">
+          <legend>
+            <Tx>🔒 Password</Tx>
+          </legend>
+          <p className="mut">Fill these only to change your password. Use the eye icon to show or hide what you type.</p>
+          <label htmlFor="pcur">Current password</label>
+          <PasswordInput id="pcur" name="profile-current-password" autoComplete="off" data-lpignore="true" placeholder="Your current password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} />
+          <div className="two2">
+            <div>
+              <label htmlFor="pnew">New password</label>
+              <PasswordInput id="pnew" autoComplete="new-password" placeholder="8+ characters, letters and numbers" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
+            </div>
+            <div>
+              <label htmlFor="pcon">Confirm new password</label>
+              <PasswordInput
+                id="pcon"
+                autoComplete="new-password"
+                placeholder="Type the new password again"
+                className={pw.confirm && pw.confirm !== pw.next ? 'bad' : undefined}
+                value={pw.confirm}
+                onChange={(e) => setPw({ ...pw, confirm: e.target.value })}
+              />
+            </div>
           </div>
-          <div>
-            <label htmlFor="pnew">New password</label>
-            <input id="pnew" type="password" autoComplete="new-password" placeholder="8+ characters, letters and numbers" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} />
-          </div>
-        </div>
+          {pw.confirm && pw.confirm !== pw.next && <p className="pwmis">The new passwords do not match.</p>}
+        </fieldset>
         <div className="acts">
           <button className="d" id="plogout" onClick={() => setConfirmLogout(true)}>
             <Tx>⎋ Log out</Tx>

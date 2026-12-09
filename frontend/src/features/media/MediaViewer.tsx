@@ -91,7 +91,8 @@ interface Props {
   all: MediaItem[];
   onOpen: (m: MediaItem) => void;
   onClose: () => void;
-  onDownload: (m: MediaItem) => void;
+  /** Left out for people who may not download files. */
+  onDownload?: (m: MediaItem) => void;
 }
 
 export function MediaViewer({ item, all, onOpen, onClose, onDownload }: Props) {
@@ -129,18 +130,28 @@ export function MediaViewer({ item, all, onOpen, onClose, onDownload }: Props) {
         <>
           <div className="lib-vh">
             <h3 id="libVT">{item.title}</h3>
-            <button type="button" className="sm" onClick={onClose}>
-              {I.x} Close
-            </button>
           </div>
           <div id="libVB">
             {item.kind === 'video' ? (
               <>
-                {url && !videoError && <video className="lib-media" controls playsInline preload="auto" autoPlay src={url} onError={() => setVideoError(true)} />}
+                {url && !videoError && (
+                  <video
+                    className="lib-media"
+                    controls
+                    playsInline
+                    preload="auto"
+                    autoPlay
+                    src={url}
+                    controlsList={onDownload ? undefined : 'nodownload'}
+                    onContextMenu={onDownload ? undefined : (e) => e.preventDefault()}
+                    onError={() => setVideoError(true)}
+                  />
+                )}
                 <p className="lib-note" hidden={!videoError}>
                   <b>This video can&apos;t be played here.</b>
                   <br />
-                  Its format ({extOf(item.filename).toUpperCase()}) or codec isn&apos;t supported by your browser. Use Download to watch it, or upload an MP4 (H.264) version.
+                  Its format ({extOf(item.filename).toUpperCase()}) or codec isn&apos;t supported by your browser.{' '}
+                  {onDownload ? 'Use Download to watch it, or upload an MP4 (H.264) version.' : 'Ask your admin to upload an MP4 (H.264) version.'}
                 </p>
               </>
             ) : (
@@ -153,9 +164,11 @@ export function MediaViewer({ item, all, onOpen, onClose, onDownload }: Props) {
                 {I.box} {item.module || 'No module'}
               </span>
               <span className="grow" />
-              <button type="button" className="sm" onClick={() => onDownload(item)}>
-                {I.dl} Download
-              </button>
+              {onDownload && (
+                <button type="button" className="sm" onClick={() => onDownload(item)}>
+                  {I.dl} Download
+                </button>
+              )}
             </div>
             {related.length > 0 && (
               <div className="acts">

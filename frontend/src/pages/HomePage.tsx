@@ -17,7 +17,7 @@ export function HomePage() {
       <WhyCard />
       <div id="view">
         <HubCard videos={count('video')} documents={count('doc')} />
-        {can('templates.create') && <TemplateForm modules={summary.data?.modules ?? []} />}
+        {can('templates.create') && <TemplateForm modules={summary.data?.moduleOptions ?? []} />}
         <SavedTemplates summary={summary.data} />
         {/* Last section of the page by request; see "Find a reply as the last section" in app.css. */}
         <FindReply />

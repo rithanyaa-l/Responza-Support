@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/auth/AuthProvider';
+import { PasswordInput } from '@/components/form/PasswordInput';
 import { Tx } from '@/components/Icon';
 import { useToast } from '@/components/Toast';
 
@@ -42,7 +43,7 @@ export function LoginPage() {
         <label htmlFor="le">
           Password<span className="req" title="Required">*</span>
         </label>
-        <input id="le" type="password" autoComplete="current-password" className={bad.password ? 'bad' : undefined} value={password} onChange={(e) => setPassword(e.target.value)} />
+        <PasswordInput id="le" autoComplete="current-password" className={bad.password ? 'bad' : undefined} value={password} onChange={(e) => setPassword(e.target.value)} />
         <div className="acts">
           <button className="p" id="lgo" type="submit" disabled={busy}>
             {busy ? 'Signing in…' : 'Sign in'}

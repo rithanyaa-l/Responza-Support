@@ -163,7 +163,9 @@ Files use MongoDB **GridFS**, which always uses two collections:
 | `media.files` | **One record per upload**: file name, size, upload date, and in `metadata` the app's details (kind, title, module, uploader, related files, SHA-256 fingerprint) |
 | `media.chunks` | The file's bytes, split into 255 KB pieces that belong to one `media.files` record (a 800 KB video = 4 chunks) |
 
-These are not duplicates: one describes the file, the other holds its content. Uploading a file whose content is already in the library (same kind, same bytes, any name) is skipped, and the upload message says so.
+These are not duplicates: one describes the file, the other holds its content.
+
+Uploads have no restrictions: any file type, any number of files at once, the same file may be uploaded again, and there is no size limit unless you set `MAX_VIDEO_MB` / `MAX_DOCUMENT_MB` in `backend/.env` (0 = no limit). Files are always served with a sandboxing Content-Security-Policy, so an uploaded HTML or SVG file cannot run scripts. Only common formats can be previewed in the app (MP4/WebM video, PDF, Word, Excel, text, images); other files show a "preview not available" note.
 
 ## Roles and Manage access
 

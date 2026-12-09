@@ -1,7 +1,7 @@
 import { Schema, model, type HydratedDocument, type InferSchemaType } from 'mongoose';
 import { effectivePermissions } from '../config/permissions.js';
 
-export const ROLES = ['admin', 'agent'] as const;
+export const ROLES = ['admin', 'agent', 'support'] as const;
 export type Role = (typeof ROLES)[number];
 
 const userSchema = new Schema(

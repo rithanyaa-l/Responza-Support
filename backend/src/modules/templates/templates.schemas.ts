@@ -15,7 +15,8 @@ export const templateBody = z.object({
   severity: z.enum(SEVERITIES),
   type: z.enum(TEMPLATE_TYPES),
   customerReply: z.string().trim().min(1, 'Problem? No Problem! is required').max(20_000),
-  debugNotes: z.string().trim().min(1, "Problem? Let's Debug! is required").max(20_000),
+  /** "Problem? Let's Debug!" is optional. */
+  debugNotes: z.string().trim().max(20_000).default(''),
 });
 export type TemplateInput = z.infer<typeof templateBody>;
 

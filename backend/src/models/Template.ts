@@ -1,7 +1,8 @@
 import { Schema, Types, model, type HydratedDocument, type InferSchemaType } from 'mongoose';
 
 export const SEVERITIES = ['Low', 'Medium', 'High', 'Critical'] as const;
-export const TEMPLATE_TYPES = ['text', 'voice'] as const;
+/** Voice templates were removed; existing ones are converted to text on startup (see bootstrap). */
+export const TEMPLATE_TYPES = ['text'] as const;
 export type Severity = (typeof SEVERITIES)[number];
 export type TemplateType = (typeof TEMPLATE_TYPES)[number];
 

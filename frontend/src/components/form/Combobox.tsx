@@ -1,7 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { NameCount } from '@/types/api';
-import { CHECK_SVG } from './Dropdown';
+import { CHECK_SVG, useFlipUp, useOutsideClose } from './Dropdown';
 
+const PLUS_SVG = (
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
 const CLEAR_SVG = (
   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
     <path d="M6 6l12 12M18 6 6 18" />
@@ -42,8 +47,10 @@ export function Combobox({ id, value, onChange, options, kind, placeholder, empt
   const [active, setActive] = useState(-1);
   const wrap = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const single = options.length < 1;
+  // Forms that can add a new value always open the list, so the "Add new" row is reachable.
+  const single = options.length < 1 && !allowNew;
   const q = value.trim().toLowerCase();
+  const canAdd = !!allowNew && !!q && !options.some((o) => o.name.toLowerCase() === q);
 
   const list = useMemo(() => {
     if (showAll || !q) return options;
@@ -52,12 +59,8 @@ export function Combobox({ id, value, onChange, options, kind, placeholder, empt
       .sort((a, b) => Number(b.name.toLowerCase().startsWith(q)) - Number(a.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name));
   }, [options, q, showAll]);
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => !wrap.current?.contains(e.target as Node) && setOpen(false);
-    document.addEventListener('click', close);
-    return () => document.removeEventListener('click', close);
-  }, [open]);
+  useOutsideClose(open, wrap, () => setOpen(false));
+  const up = useFlipUp(open, wrap);
 
   const openList = (all: boolean) => {
     if (single || disabled) return;
@@ -102,7 +105,14 @@ export function Combobox({ id, value, onChange, options, kind, placeholder, empt
           } else if (e.key === 'Enter' && open && active >= 0 && list[active]) {
             e.preventDefault();
             pick(list[active]!.name);
-          } else if (e.key === 'Tab' || e.key === 'Escape') setOpen(false);
+          } else if (e.key === 'Enter' && open && canAdd) {
+            e.preventDefault();
+            pick(value.trim());
+          } else if (e.key === 'Tab' || e.key === 'Escape') {
+            // Escape closes only the list, not the popup the field sits in.
+            if (open && e.key === 'Escape') e.stopPropagation();
+            setOpen(false);
+          }
         }}
       />
       <button
@@ -123,7 +133,22 @@ export function Combobox({ id, value, onChange, options, kind, placeholder, empt
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
-      <div className="ddm" role="listbox" hidden={!open} onMouseDown={(e) => e.preventDefault()}>
+      <div className={`ddm${up ? ' up' : ''}`} role="listbox" hidden={!open} onMouseDown={(e) => e.preventDefault()}>
+        {canAdd && (
+          <div
+            className="ddo mcadd"
+            role="option"
+            aria-selected={false}
+            onClick={(e) => {
+              e.stopPropagation();
+              pick(value.trim());
+            }}
+          >
+            <span className="mct">
+              {PLUS_SVG} Add “{value.trim()}” as a new {kind}
+            </span>
+          </div>
+        )}
         {list.length ? (
           list.map((o, i) => {
             const on = o.name.toLowerCase() === q;
@@ -145,10 +170,8 @@ export function Combobox({ id, value, onChange, options, kind, placeholder, empt
               </div>
             );
           })
-        ) : (
-          <div className="mcnone">
-            No matching {kind}s{allowNew ? ` – "${value.trim()}" will be added as new` : ''}
-          </div>
+        ) : canAdd ? null : (
+          <div className="mcnone">{allowNew && !q ? `No ${kind}s yet – type a name to add a new ${kind}` : `No matching ${kind}s`}</div>
         )}
       </div>
       {clearable && (

@@ -5,7 +5,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import { Tx } from '@/components/Icon';
 import { useToast } from '@/components/Toast';
 import { copyText } from '@/lib/clipboard';
-import { H1, H2, joinBody, splitBody } from '@/lib/text';
+import { H1, H2, copyBoth, joinBody, splitBody } from '@/lib/text';
 import { useDebounced } from '@/lib/useDebounced';
 import { useInvalidateTemplates } from '@/features/templates/hooks';
 import type { AiResponse, FeedbackStats, MatchLevel, Template } from '@/types/api';
@@ -196,6 +196,13 @@ export function FindReply() {
     void recordUse(view?.base);
     return ok;
   };
+  /** Copies both parts with their headings; an empty part is copied as NIL. */
+  const copyAll = async () => {
+    const ok = await copyText(copyBoth(shown.np, shown.dbg));
+    toast(ok ? 'Reply copied (No Problem + Debug)!' : 'Press Ctrl+C to copy');
+    void recordUse(view?.base);
+    return ok;
+  };
   const sendFeedback = async (v: 'up' | 'down', reason?: string) => {
     if (!aiDone) return;
     setAi({ ...aiDone, fb: { v, reason: reason ?? '' } });
@@ -259,7 +266,7 @@ export function FindReply() {
             <b><Tx>{aiLive ? '✨ AI suggested reply' : '💡 Suggested reply'}</Tx></b>
             {level ? <span className={`mst ${level.key}`}>{level.label}</span> : <span className="mst s-poss">General reply</span>}
             {base?.title && !(aiLive && !view.best) && <span className="mut">from “{base.title}”</span>}
-            <CopyBtn title="Copy customer reply" onCopy={() => copyPart('np')} />
+            <CopyBtn title="Copy both parts (No Problem + Debug)" onCopy={copyAll} />
           </div>
           {aiLive && aiDone && (
             <div className="aimeta">
@@ -349,7 +356,7 @@ export function FindReply() {
                     <div className="mrh">
                       <b>{t.title || <span className="mut">Untitled template</span>}</b>
                       <span className={`pill ${t.severity || 'Medium'}`}>{t.severity || 'Medium'}</span>
-                      <span className="ty"><Tx>{t.type === 'voice' ? '🎙️ Voice' : '📝 Text'}</Tx></span>
+                      <span className="ty"><Tx>📝 Text</Tx></span>
                     </div>
                     <div className="mrh">
                       <span className={`mst ${v.key}`}>{v.label}</span>
@@ -377,7 +384,7 @@ export function FindReply() {
                       <button
                         className="sm"
                         onClick={async () => {
-                          toast((await copyText(t.customerReply)) ? 'Customer reply copied!' : 'Press Ctrl+C to copy');
+                          toast((await copyText(copyBoth(t.customerReply, t.debugNotes))) ? 'Template copied (No Problem + Debug)!' : 'Press Ctrl+C to copy');
                           void recordUse(t);
                         }}
                       >

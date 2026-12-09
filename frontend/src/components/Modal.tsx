@@ -48,6 +48,12 @@ export function Modal({ open, onClose, id, boxClass = '', labelledBy, role = 'di
     <div className="modal" id={id} hidden={!open} onClick={(e) => e.target === e.currentTarget && onClose()}>
       {open && (
         <div className={`mbox ${boxClass}`.trim()} role={role} aria-modal="true" aria-labelledby={labelledBy}>
+          {/* Every popup gets the same close icon in its top-right corner. */}
+          <button type="button" className="mclose" aria-label="Close" title="Close" onClick={onClose}>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
           {children}
         </div>
       )}

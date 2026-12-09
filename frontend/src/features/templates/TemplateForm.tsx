@@ -8,10 +8,7 @@ import type { NameCount, Severity, TemplateInput, TemplateType } from '@/types/a
 import { useSaveTemplate } from './hooks';
 
 export const SEVERITY_OPTIONS = ['Low', 'Medium', 'High', 'Critical'].map((s) => ({ value: s, label: s }));
-export const TYPE_OPTIONS = [
-  { value: 'text', label: '📝 Text template' },
-  { value: 'voice', label: '🎙️ Voice template' },
-];
+export const TYPE_OPTIONS = [{ value: 'text', label: '📝 Text template' }];
 
 export interface FormState {
   module: string;
@@ -22,7 +19,8 @@ export interface FormState {
   customerReply: string;
   debugNotes: string;
 }
-export const emptyForm: FormState = { module: '', severity: '', type: '', title: '', keywords: [], customerReply: '', debugNotes: '' };
+// Text is the only template type, so it is pre-selected (the field is still required).
+export const emptyForm: FormState = { module: '', severity: '', type: 'text', title: '', keywords: [], customerReply: '', debugNotes: '' };
 
 export type FieldKey = 'module' | 'severity' | 'type' | 'keywords' | 'customerReply' | 'debugNotes';
 const LABELS: Record<FieldKey, string> = {
@@ -34,9 +32,14 @@ const LABELS: Record<FieldKey, string> = {
   debugNotes: "Problem? Let's Debug!",
 };
 
-/** Same required-field rules as the original page; returns the missing fields in display order. */
+/** Fields that may be left empty. */
+const OPTIONAL: FieldKey[] = ['debugNotes'];
+
+/** Required-field rules; returns the missing fields in display order. Template type is always required. */
 export function missingFields(f: FormState): FieldKey[] {
-  return (Object.keys(LABELS) as FieldKey[]).filter((k) => (k === 'keywords' ? !f.keywords.length : !String(f[k]).trim()));
+  return (Object.keys(LABELS) as FieldKey[])
+    .filter((k) => !OPTIONAL.includes(k))
+    .filter((k) => (k === 'keywords' ? !f.keywords.length : !String(f[k]).trim()));
 }
 export const requiredMessage = (keys: FieldKey[]) => `Required: ${keys.map((k) => LABELS[k]).join(', ')}`;
 
@@ -70,16 +73,15 @@ export function DescriptionSplit({ idPrefix, f, set, bad }: { idPrefix: 'n' | 'e
           onChange={(e) => set({ customerReply: e.target.value })}
         />
       </div>
-      <div className="dbox dbg">
+      <div className={`dbox dbg optbox${f.debugNotes.trim() ? ' filled' : ''}`}>
         <label htmlFor={`${idPrefix}b2`}>
           <span className="dtag">🛠 For tech team</span>
-          Problem? Let&apos;s Debug!<span className="req" title="Required">*</span>
+          Problem? Let&apos;s Debug! <span className="optpill">Optional</span>
         </label>
-        <p className="dhint dh2">Internal only: for the tech team to debug. Not sent to the customer.</p>
+        <p className="dhint dh2">Internal only: for the tech team to debug. Not sent to the customer. Leave empty if there is nothing to add.</p>
         <textarea
           id={`${idPrefix}b2`}
-          className={bad.has('debugNotes') ? 'bad' : undefined}
-          placeholder="Write the debugging steps for the tech team (internal, not sent to the customer)"
+          placeholder="Optional: debugging steps for the tech team (internal, not sent to the customer)"
           value={f.debugNotes}
           onChange={(e) => set({ debugNotes: e.target.value })}
         />
@@ -132,7 +134,8 @@ export function TemplateForm({ modules }: { modules: NameCount[] }) {
           <label htmlFor="nmod">
             Module name<span className="req" title="Required">*</span>
           </label>
-          <Combobox id="nmod" kind="module" allowNew value={f.module} onChange={(v) => set({ module: v })} options={modules} placeholder="Enter the module name" bad={bad.has('module')} />
+          <Combobox id="nmod" kind="module" allowNew value={f.module} onChange={(v) => set({ module: v })} options={modules} placeholder="Select a module or type a new one" bad={bad.has('module')} />
+          <p className="fhint">Pick an existing module, or type a new name and choose “Add as a new module”.</p>
         </div>
         <div>
           <label htmlFor="ns">

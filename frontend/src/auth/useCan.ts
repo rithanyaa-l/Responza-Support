@@ -17,5 +17,9 @@ export function useCan() {
     (m: { uploadedById: string | null }) => can('media.delete_any') || (can('media.delete_own') && !!user && m.uploadedById === user.id),
     [can, user],
   );
-  return { can, canDeleteTemplate, canDeleteMedia };
+  const canRenameMedia = useCallback(
+    (m: { uploadedById: string | null }) => can('media.delete_any') || (can('media.upload') && !!user && m.uploadedById === user.id),
+    [can, user],
+  );
+  return { can, canDeleteTemplate, canDeleteMedia, canRenameMedia };
 }

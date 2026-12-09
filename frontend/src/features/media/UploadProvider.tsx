@@ -12,6 +12,7 @@ interface UploadApi {
   openUpload: (kind: MediaKind, files?: FileList | File[]) => void;
 }
 const Ctx = createContext<UploadApi | null>(null);
+const defaultName = (f: File) => f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || f.name;
 export const useUpload = () => {
   const c = useContext(Ctx);
   if (!c) throw new Error('useUpload must be used inside UploadProvider');
@@ -26,6 +27,11 @@ export function UploadProvider({ children }: { children: ReactNode }) {
   const summary = useTemplateSummary();
   const [kind, setKind] = useState<MediaKind | null>(null);
   const [files, setFiles] = useState<File[]>([]);
+  // The name each file will be saved under; starts as the file's own name without the extension.
+  const [names, setNames] = useState<Map<File, string>>(new Map());
+  // A name typed before any file is chosen; it is given to the first file.
+  const [typedName, setTypedName] = useState('');
+  const nameOf = (f: File) => names.get(f) ?? (f === files[0] && typedName.trim() ? typedName : defaultName(f));
   const [module, setModule] = useState('');
   const [related, setRelated] = useState<Set<string>>(new Set());
   const [bad, setBad] = useState(false);
@@ -56,11 +62,13 @@ export function UploadProvider({ children }: { children: ReactNode }) {
       if (busy) return;
       setKind(k);
       setFiles(initial ? addFiles(k, initial, []) : []);
+      setNames(new Map());
+      setTypedName('');
       setModule('');
       setRelated(new Set());
       setBad(false);
       setMsg('');
-      setTimeout(() => moduleInput.current?.focus(), 40);
+      setTimeout(() => document.getElementById('upName')?.focus(), 40);
     },
     [busy, addFiles],
   );
@@ -86,20 +94,22 @@ export function UploadProvider({ children }: { children: ReactNode }) {
       setMsg('Choose at least one file first.');
       return toast(`Choose at least one ${KINDS[kind].nm} file`, 'warn');
     }
+    const titles = files.map((f) => nameOf(f).trim());
+    if (titles.some((t) => !t)) {
+      setMsg('Give every file a name.');
+      return toast('Required: File name', 'warn');
+    }
     setProgress(0);
     setMsg(`Uploading ${files.length} ${KINDS[kind].nm}${files.length > 1 ? 's' : ''}…`);
     try {
-      const r = await mediaApi.upload(kind, mod, [...related], files, setProgress);
-      await qc.invalidateQueries({ queryKey: qk.media });
+      const r = await mediaApi.upload(kind, mod, [...related], files, setProgress, titles);
+      // The summary carries the module list used by the template forms, so a new module shows up there too.
+      await Promise.all([qc.invalidateQueries({ queryKey: qk.media }), qc.invalidateQueries({ queryKey: qk.summary })]);
       setProgress(null);
       setKind(null);
       const nm = KINDS[kind].nm;
       const n = r.items.length;
-      const already = r.skipped.length
-        ? `${r.skipped.length} already in the library, so not uploaded again: ${r.skipped.join(', ')}`
-        : '';
-      if (!n) toast(`Nothing uploaded – ${already}`, 'warn');
-      else toast(`${n} ${nm}${n > 1 ? 's' : ''} uploaded to ${mod}${already ? `. ${already}` : ''}`);
+      toast(`${n} ${nm}${n > 1 ? 's' : ''} uploaded to ${mod}`);
     } catch (e) {
       setProgress(null);
       setMsg('');
@@ -121,9 +131,6 @@ export function UploadProvider({ children }: { children: ReactNode }) {
                 <h3 id="upT">Upload {c.nm}s</h3>
                 <p className="mut" id="upS">Add one or more files and choose the module they belong to.</p>
               </div>
-              <button type="button" className="ibtn" aria-label="Close" onClick={close}>
-                {I.x}
-              </button>
             </div>
             <div className="up-b">
               <label
@@ -157,15 +164,47 @@ export function UploadProvider({ children }: { children: ReactNode }) {
                 <b>Drag files here, or click to browse</b>
                 <span className="mut">{c.hint}</span>
               </label>
-              <div className="lib-files">
-                {files.map((f, i) => (
-                  <span key={`${f.name}-${f.size}-${f.lastModified}`} className="chip x">
-                    {f.name} · {fileSize(f.size)}
-                    <button type="button" aria-label="Remove file" onClick={() => setFiles((cur) => cur.filter((_, j) => j !== i))}>
-                      ×
-                    </button>
-                  </span>
-                ))}
+              <div className="up-names">
+                <label htmlFor="upName">
+                  File name <span className="req" title="Required">*</span>{' '}
+                  <span className="mut">· the name shown in the library{files.length > 1 ? ' (one per file)' : ''}</span>
+                </label>
+                {files.length === 0 ? (
+                  <input
+                    id="upName"
+                    maxLength={200}
+                    autoComplete="off"
+                    placeholder={`e.g. Month end ${c.nm === 'video' ? 'walkthrough' : 'checklist'} · or choose a file to fill it in`}
+                    value={typedName}
+                    onChange={(e) => {
+                      setTypedName(e.target.value);
+                      setMsg('');
+                    }}
+                  />
+                ) : (
+                  files.map((f, i) => (
+                    <div key={`${f.name}-${f.size}-${f.lastModified}`} className="up-name">
+                      <input
+                        id={i === 0 ? 'upName' : undefined}
+                        aria-label={`Name for ${f.name}`}
+                        maxLength={200}
+                        className={nameOf(f).trim() ? undefined : 'bad'}
+                        value={nameOf(f)}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setNames((m) => new Map(m).set(f, v));
+                          setMsg('');
+                        }}
+                      />
+                      <span className="mut up-orig" title={f.name}>
+                        {f.name} · {fileSize(f.size)}
+                      </span>
+                      <button type="button" className="ibtn" aria-label={`Remove ${f.name}`} title="Remove" onClick={() => setFiles((cur) => cur.filter((_, j) => j !== i))}>
+                        ×
+                      </button>
+                    </div>
+                  ))
+                )}
               </div>
               <label htmlFor="upMod">
                 Module <span className="req" title="Required">*</span>

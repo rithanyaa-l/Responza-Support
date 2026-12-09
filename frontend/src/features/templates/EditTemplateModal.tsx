@@ -21,7 +21,7 @@ import {
 const fromTemplate = (t: Template): FormState => ({
   module: t.module,
   severity: t.severity,
-  type: t.type,
+  type: TYPE_OPTIONS.some((o) => o.value === t.type) ? t.type : 'text',
   title: t.title,
   keywords: [...t.keywords],
   customerReply: t.customerReply,
@@ -78,7 +78,7 @@ export function EditTemplateModal({ template, modules, onClose }: { template: Te
               <label htmlFor="em">
                 Module name<span className="req" title="Required">*</span>
               </label>
-              <Combobox id="em" kind="module" allowNew value={f.module} onChange={(v) => set({ module: v })} options={modules} placeholder="Enter the module name" bad={bad.has('module')} />
+              <Combobox id="em" kind="module" allowNew value={f.module} onChange={(v) => set({ module: v })} options={modules} placeholder="Select a module or type a new one" bad={bad.has('module')} />
             </div>
             <div>
               <label htmlFor="es">
@@ -92,7 +92,7 @@ export function EditTemplateModal({ template, modules, onClose }: { template: Te
               <label htmlFor="ety">
                 Template type<span className="req" title="Required">*</span>
               </label>
-              <Dropdown id="ety" value={f.type} options={TYPE_OPTIONS} onChange={(v) => set({ type: v })} bad={bad.has('type')} />
+              <Dropdown id="ety" value={f.type} options={TYPE_OPTIONS} placeholder="Select template type" onChange={(v) => set({ type: v })} bad={bad.has('type')} />
             </div>
             <div>
               <label htmlFor="et">

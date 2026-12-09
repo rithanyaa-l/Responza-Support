@@ -6,8 +6,11 @@ import { HttpError } from '@/api/http';
 import { AuthProvider } from '@/auth/AuthProvider';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ToastProvider } from '@/components/Toast';
+import { initTheme } from '@/lib/theme';
 import { App } from './App';
 import './styles/app.css';
+
+initTheme();
 
 const queryClient = new QueryClient({
   defaultOptions: {

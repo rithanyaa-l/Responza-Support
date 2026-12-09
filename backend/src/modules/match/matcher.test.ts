@@ -19,8 +19,8 @@ describe('matcher', () => {
     expect(r[0]?.hits).toContain('refund');
   });
 
-  it('gives a module bonus and prefers text over voice on ties', () => {
-    const list = [t('v', 'Report issue', ['report'], 'FIS', 'voice'), t('x', 'Report issue', ['report'], 'FIS', 'text')];
+  it('gives a module bonus', () => {
+    const list = [t('o', 'Report issue', ['report'], 'Payroll'), t('x', 'Report issue', ['report'], 'FIS')];
     const r = rankTemplates(list, 'FIS report is wrong');
     expect(r[0]?.template.id).toBe('x');
     expect(r[0]?.moduleHit).toBe(true);

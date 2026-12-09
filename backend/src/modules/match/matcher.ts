@@ -136,7 +136,7 @@ export function rankTemplates<T extends MatchableTemplate>(templates: T[], messa
       return { template: t, score, hits, moduleHit };
     })
     .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score || Number(a.template.type === 'voice') - Number(b.template.type === 'voice'))
+    .sort((a, b) => b.score - a.score)
     .slice(0, limit);
 }
 

@@ -1261,3 +1261,154 @@ html.modal-open,html.modal-open body{overflow:hidden!important}
  .cvt.acc td.r{grid-column:1/-1;text-align:left}
  .acc-acts{justify-content:flex-start;flex-wrap:wrap}
 }
+
+
+/* ===== round 32: shared fixes (popup close icon, password eye, dropdowns, optional debug, footer) ===== */
+/* page fills the window so the footer always sits at the bottom (Videos / Documents pages with few files) */
+#root{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+#root>main{flex:1 0 auto;width:100%}
+.foot{margin-top:auto;width:100%;background:#0a1a3f;color:#cbd5e1;border-top:1px solid rgba(147,197,253,.18);padding:14px 24px calc(14px + env(safe-area-inset-bottom,0px))}
+.foot b{color:#fff}.fme a{color:#93c5fd}
+/* every popup: close (x) icon in the top-right corner */
+.mbox{position:relative}
+.mclose{position:absolute;top:10px;right:10px;z-index:5;width:34px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;border:1px solid var(--bd);background:var(--card);color:var(--mut);box-shadow:none;cursor:pointer}
+.mclose:hover{color:var(--dng);border-color:var(--dng);background:color-mix(in srgb,var(--dng) 10%,var(--card));transform:none!important}
+.mclose:focus-visible{outline:2px solid var(--pri2);outline-offset:2px}
+.mbox>h3:first-of-type,.hhead,.up-h,.phead,.lib-vh{padding-right:48px}
+.hbox .mclose,.up-box .mclose{top:12px;right:14px}
+/* password field with show / hide */
+.pwf{position:relative}
+.pwf input{padding-right:44px}
+.pwt{position:absolute;right:4px;top:50%;margin-top:-17px;transform:none!important;width:34px;height:34px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--mut);display:inline-flex;align-items:center;justify-content:center;box-shadow:none;cursor:pointer}
+.pwt:hover{color:var(--pri);background:var(--chip)}
+.pwt[aria-pressed=true]{color:var(--pri)}
+.pwsec{border:1px solid var(--bd);border-radius:12px;padding:6px 14px 14px;margin:16px 0 0;background:color-mix(in srgb,var(--pri2) 4%,var(--card))}
+.pwsec legend{padding:0 6px;font-weight:700;font-size:14px;color:var(--tx);display:inline-flex;align-items:center;gap:6px}
+.pwsec>.mut{margin:2px 0 0;font-size:12.5px}
+.pwmis{margin:8px 0 0;color:var(--dng);font-size:12.5px;font-weight:600}
+/* form hints */
+.fhint{margin:6px 0 0;font-size:12px;color:var(--mut);line-height:1.45}
+/* dropdowns: open upwards when there is no room below, keyboard highlight, "add new" row */
+.ddm.up{top:auto;bottom:calc(100% + 6px)}
+.mc .ddm.up{top:auto}
+.ddo.act{background:var(--chip);color:var(--chipTx)}
+.ddo.sel.act{color:var(--pri)}
+.mc .ddo.mcadd{color:var(--pri);font-weight:600;border-bottom:1px dashed var(--bd);border-radius:8px 8px 0 0;margin-bottom:4px}
+.mc .ddo.mcadd svg{vertical-align:-2px;margin-right:6px}
+.ddt,.ddl{color:inherit}
+.ddb{cursor:pointer}
+/* Manage access: columns sized to their content so nothing overlaps */
+.cvt.acc col.c-role{width:132px}.cvt.acc col.c-perm{width:150px}.cvt.acc col.c-stat{width:108px}.cvt.acc col.c-seen{width:112px}.cvt.acc col.c-act{width:318px}
+.cvt.acc td{overflow:hidden}
+.cvt.acc td:has(.dd.open){overflow:visible}
+.cvt.acc td .dd{width:100%;min-width:0;max-width:124px}
+.cvt.acc td .ddb{height:34px;min-height:34px;font-size:13.5px;padding:0 10px;border-radius:8px}
+.cvt.acc td .ddb .ddl,.cvt.acc td .ddb .ddt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cvt.acc .mst{font-size:12px;padding:3px 9px}
+@media(max-width:1180px){.cvt.acc col.c-act{width:250px}.acc-acts{flex-wrap:wrap}}
+.card:has(.mc.open),.card:has(.mc.open):hover{transform:none;position:relative;z-index:40;animation:none}
+#view>*:has(.mc.open){position:relative;z-index:40}
+/* optional "Problem? Let's Debug!" box: dashed, lighter until something is typed */
+.dbox.optbox{border-style:dashed;border-top-style:solid;background:color-mix(in srgb,var(--dc) 3%,var(--card))}
+.dbox.optbox.filled{border-style:solid;background:color-mix(in srgb,var(--dc) 6%,var(--card))}
+.dbox.optbox textarea{border-style:dashed}
+.dbox.optbox.filled textarea{border-style:solid}
+.optpill{display:inline-block;margin-left:6px;padding:1px 9px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;vertical-align:2px;background:var(--chip);color:var(--chipTx);border:1px solid var(--bd)}
+.list .pre .pt.nil{color:var(--mut);font-style:italic;font-weight:600;letter-spacing:.04em}
+/* manage access permission rows */
+.perm{align-items:flex-start!important;font-weight:500!important;margin:6px 0!important}
+.perm .chk{margin-top:3px}
+.perm b{font-weight:600}
+.perm.locked{opacity:.55;cursor:not-allowed}
+/* header theme switch */
+.hmenu .hmi.thm{--ic:#fcd34d}
+.hmenu .hmi.thm .ic{width:18px;height:18px;color:#fcd34d}
+@media(min-width:1181px){
+ .hm-list>li:nth-child(n){margin-left:0;padding-left:0;border-left:0}
+ .hm-list>li:has(> a[href="/videos"]){margin-left:14px;padding-left:14px;border-left:1px solid rgba(147,197,253,.20)}
+ .hm-list>li:has(> #profBtn){margin-left:auto}
+ .hm-list>li:has(> .thm),.hm-list>li:has(> .help){margin-left:6px}
+ .hmenu .hmi.thm{padding:8px 10px}
+ .thm-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+}
+
+/* ===== round 33: dark theme (every hard-coded light colour above gets a dark twin) ===== */
+:root[data-theme="dark"]{--bg:#0b1220;--card:#131c2e;--tx:#e6ebf5;--mut:#9aa6bf;--bd:#24304a;--bd2:#34425f;--pri:#3b82f6;--pri2:#60a5fa;--priTx:#fff;--chip:#1c2a45;--chipTx:#bcd2fb;--dng:#f87171;--ok:#4ade80;--warn:#fbbf24;--sh:0 1px 2px rgba(0,0,0,.35);--btnbd:#34425f;--btnbg:#17223a;--btnhov:#1f2d4a;--phw:#7d89a6;--sc:#3b82f6;color-scheme:dark}
+:root[data-theme="dark"] body{background:radial-gradient(900px 420px at 100% 0%,rgba(59,130,246,.10),transparent 60%),var(--bg)}
+:root[data-theme="dark"] label{color:#c3cbe0}
+:root[data-theme="dark"] input,:root[data-theme="dark"] textarea,:root[data-theme="dark"] select,:root[data-theme="dark"] .tagbox,
+:root[data-theme="dark"] .create input,:root[data-theme="dark"] .create textarea,:root[data-theme="dark"] .create select,:root[data-theme="dark"] .create .tagbox,
+:root[data-theme="dark"] .match textarea,:root[data-theme="dark"] .fgrid select,:root[data-theme="dark"] .mc input,:root[data-theme="dark"] .ddb,
+:root[data-theme="dark"] .cm .match textarea,:root[data-theme="dark"] .cm textarea#mq,:root[data-theme="dark"] .mfill input{background-color:#0f1828;color:var(--tx);border-color:var(--bd2)}
+:root[data-theme="dark"] input:read-only{opacity:.8}
+:root[data-theme="dark"] .card.why,:root[data-theme="dark"] .card.match,:root[data-theme="dark"] #hubCard,:root[data-theme="dark"] .card.create,:root[data-theme="dark"] .card{background:var(--card);border-color:var(--bd);box-shadow:var(--sh)}
+:root[data-theme="dark"] .why{background:var(--card)}
+:root[data-theme="dark"] .card>.sh,:root[data-theme="dark"] .card.why>.sh,:root[data-theme="dark"] #sec-match>.sh,:root[data-theme="dark"] #sec-create>.sh{background:#17223a;border-bottom-color:var(--bd)}
+:root[data-theme="dark"] #sec-match>.sh{box-shadow:inset 6px 0 0 var(--pri)}
+:root[data-theme="dark"] #sec-create>.sh{box-shadow:inset 0 -3px 0 var(--pri)}
+:root[data-theme="dark"] #hubCard>.sh{background:linear-gradient(135deg,#0a1a3f 0%,#11306f 60%,#1e4fc0 130%)}
+:root[data-theme="dark"] .card>.sh h2,:root[data-theme="dark"] .wgrid .w b{color:var(--tx)}
+:root[data-theme="dark"] #hubCard>.sh h2{color:#fff}
+:root[data-theme="dark"] .card>.sh .mut{color:var(--mut)}
+:root[data-theme="dark"] #sec-create>.sh .mut{background:var(--chip);color:var(--chipTx);border-color:var(--bd2)}
+:root[data-theme="dark"] .card>.sh h2>.ic:first-child,:root[data-theme="dark"] .sh h2>.ic:first-child{background:var(--chip);color:var(--chipTx);border-color:var(--bd2)}
+:root[data-theme="dark"] #sec-match>.sh h2>.ic:first-child,:root[data-theme="dark"] #sec-create>.sh h2>.ic:first-child{background:var(--pri);color:#fff}
+:root[data-theme="dark"] .wgrid .w,:root[data-theme="dark"] .wgrid .w.media,:root[data-theme="dark"] .hub-tile,:root[data-theme="dark"] .hub-tile:nth-child(1),:root[data-theme="dark"] .hub-tile:nth-child(2),
+:root[data-theme="dark"] .fcard,:root[data-theme="dark"] .list .t,:root[data-theme="dark"] .mr,:root[data-theme="dark"] .msug,:root[data-theme="dark"] .lib-card,:root[data-theme="dark"] .stats.in .stat:nth-child(n),:root[data-theme="dark"] .bulk{background:var(--card);border-color:var(--bd)}
+:root[data-theme="dark"] .wgrid .w .wi,:root[data-theme="dark"] .hub-tile:nth-child(n) .lti,:root[data-theme="dark"] .lib-thumb.k-doc{background:var(--chip);color:var(--chipTx);border-color:var(--bd2)}
+:root[data-theme="dark"] .wgrid .w.media .wi{background:var(--pri);color:#fff}
+:root[data-theme="dark"] .wgrid .w:hover,:root[data-theme="dark"] .lib-card:hover,:root[data-theme="dark"] .list .t:hover{border-color:#3f5a8f;box-shadow:0 8px 20px rgba(0,0,0,.35)}
+:root[data-theme="dark"] .list .t:hover{border-left-color:var(--sevc,var(--pri2))}
+:root[data-theme="dark"] .stats.in .stat:nth-child(n) b{color:var(--tx)}
+:root[data-theme="dark"] .fcard h3,:root[data-theme="dark"] .fcard .fh,:root[data-theme="dark"] .list .t .rm{color:var(--pri2)}
+:root[data-theme="dark"] .cm-body{background:#17223a;border-color:var(--bd)}
+:root[data-theme="dark"] .mhint{background:#17223a;border-color:var(--bd2)}
+:root[data-theme="dark"] .mhint.warn{border-color:var(--warn);color:var(--warn)}
+:root[data-theme="dark"] .up-h,:root[data-theme="dark"] .up-f,:root[data-theme="dark"] .up-b .lib-drop,:root[data-theme="dark"] .lib-drop{background:#17223a;border-color:var(--bd2)}
+:root[data-theme="dark"] .up-b .lib-drop .ndi{color:var(--pri2)}
+:root[data-theme="dark"] .lib-thumb{border-bottom-color:var(--bd)}
+:root[data-theme="dark"] .doc-pv{background:#0f1828}
+:root[data-theme="dark"] .dbox{background:color-mix(in srgb,var(--dc) 9%,var(--card))}
+:root[data-theme="dark"] .dbox.optbox{background:color-mix(in srgb,var(--dc) 4%,var(--card))}
+:root[data-theme="dark"] .dbox textarea,:root[data-theme="dark"] .match .dbox textarea.msr{background:#0f1828;border-color:color-mix(in srgb,var(--dc) 35%,var(--bd2))}
+:root[data-theme="dark"] .dbox.ok{--dc:#22c55e}:root[data-theme="dark"] .dbox.dbg{--dc:#f59e0b}
+:root[data-theme="dark"] .dtag{background:color-mix(in srgb,var(--dc) 18%,var(--card));border-color:color-mix(in srgb,var(--dc) 40%,var(--card))}
+:root[data-theme="dark"] .dhint{color:#4ade80}:root[data-theme="dark"] .dhint.dh2{color:#fbbf24}
+:root[data-theme="dark"] .list .pre .pp{background:color-mix(in srgb,var(--dc) 10%,var(--card));border-color:color-mix(in srgb,var(--dc) 35%,var(--card))}
+:root[data-theme="dark"] .list .pre .pp.ok{--dc:#22c55e;--dcd:#15803d}:root[data-theme="dark"] .list .pre .pp.dbg{--dc:#f59e0b;--dcd:#b45309}
+:root[data-theme="dark"] .list .pre.ov::after{background:linear-gradient(to bottom,transparent,var(--card))}
+:root[data-theme="dark"] .ddm{background:#17223a;border-color:var(--bd2);box-shadow:0 14px 34px rgba(0,0,0,.5)}
+:root[data-theme="dark"] .ddo.sel{color:var(--pri2)}
+:root[data-theme="dark"] .modal{background:rgba(2,6,16,.7)}
+:root[data-theme="dark"] .mbox{box-shadow:0 20px 50px rgba(0,0,0,.6)}
+:root[data-theme="dark"] .hhead{background:#17223a}
+:root[data-theme="dark"] .hbody pre{background:#0f1828}
+:root[data-theme="dark"] .mchip.on,:root[data-theme="dark"] .mchip:hover{background:var(--pri);border-color:var(--pri)}
+:root[data-theme="dark"] .up-prog i{background:var(--pri)}
+:root[data-theme="dark"] .btnl:hover{color:var(--pri2)}
+:root[data-theme="dark"] button.p:hover,:root[data-theme="dark"] .tp.on:hover{background:#2563eb;border-color:#2563eb}
+:root[data-theme="dark"] .acts>button:hover,:root[data-theme="dark"] .sgrid>button:hover,:root[data-theme="dark"] .mshot>button:hover,:root[data-theme="dark"] .bacts>button:hover,:root[data-theme="dark"] .fbtn>button:hover,:root[data-theme="dark"] button.sm:hover,:root[data-theme="dark"] .ibtn:hover,:root[data-theme="dark"] .tp:hover,:root[data-theme="dark"] .msrc:hover{color:var(--pri2);border-color:var(--pri2)}
+:root[data-theme="dark"] .bar .tp:hover{color:#fff}
+:root[data-theme="dark"] .t.sev-Critical{--sevc:#ef4444}
+:root[data-theme="dark"] .pill.Critical{background:#b91c1c;color:#fff}
+:root[data-theme="dark"] .toast{box-shadow:0 8px 24px rgba(0,0,0,.6)}
+:root[data-theme="dark"] .lbox{box-shadow:0 24px 60px rgba(0,0,0,.6)}
+:root[data-theme="dark"] .login{background:linear-gradient(135deg,#050b1a,#0a1a3f 60%,#11306f)}
+:root[data-theme="dark"] .mcb,:root[data-theme="dark"] .xclr{color:var(--mut)}
+:root[data-theme="dark"] .cvt.acc tbody tr:hover td{background:rgba(96,165,250,.06)}
+:root[data-theme="dark"] .pwsec{background:#17223a}
+:root[data-theme="dark"] .shot,:root[data-theme="dark"] .nodata{background:var(--card)}
+:root[data-theme="dark"] .foot{background:#060d1f}
+:root[data-theme="dark"] ::-webkit-scrollbar{width:10px;height:10px}
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb{background:#2a3754;border-radius:8px;border:2px solid var(--bg)}
+:root[data-theme="dark"] ::-webkit-scrollbar-track{background:var(--bg)}
+
+/* ===== round 34: name each file in the upload popup ===== */
+.up-names{display:flex;flex-direction:column;gap:8px;margin:14px 0 4px}
+.up-names>label{margin:0}
+.up-name{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,190px) 34px;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--card)}
+.up-name input{height:36px;margin:0}
+.up-orig{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.up-name .ibtn{width:32px;height:32px;padding:0;font-size:18px;line-height:1;display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:560px){.up-name{grid-template-columns:minmax(0,1fr) 34px}.up-orig{grid-column:1/2;grid-row:2}}
+:root[data-theme="dark"] .up-name{background:#17223a;border-color:var(--bd2)}

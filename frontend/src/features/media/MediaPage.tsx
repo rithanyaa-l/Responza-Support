@@ -31,12 +31,34 @@ export function MediaPage({ kind }: { kind: MediaKind }) {
   const list = all.filter(
     (x) => (!term || `${x.title} ${x.module}`.toLowerCase().includes(term)) && (!mod || (mod === '__none' ? !x.module : x.module === mod)),
   );
-  const { can, canDeleteMedia: canDelete } = useCan();
+  const { can, canDeleteMedia: canDelete, canRenameMedia: canRename } = useCan();
+  const [renaming, setRenaming] = useState<{ item: MediaItem; title: string } | null>(null);
+  const [savingName, setSavingName] = useState(false);
+
+  const saveName = async () => {
+    if (!renaming) return;
+    const title = renaming.title.trim();
+    if (!title) return toast('Required: File name', 'warn');
+    setSavingName(true);
+    try {
+      const { item } = await mediaApi.rename(renaming.item.id, title);
+      await qc.invalidateQueries({ queryKey: qk.media });
+      if (viewing?.id === item.id) setViewing(item);
+      toast(`Renamed to “${item.title}”`);
+      setRenaming(null);
+    } catch (e) {
+      toast((e as Error).message, 'warn');
+    } finally {
+      setSavingName(false);
+    }
+  };
   const canUpload = can('media.upload');
+  const canDownload = can('media.download');
 
   const download = async (x: MediaItem) => {
     try {
       const { downloadUrl } = await mediaApi.access(x.id);
+      if (!downloadUrl) return toast("You don't have access to download files. Ask your admin.", 'warn');
       const a = document.createElement('a');
       a.href = downloadUrl;
       a.download = x.filename;
@@ -55,7 +77,7 @@ export function MediaPage({ kind }: { kind: MediaKind }) {
     try {
       if (viewing?.id === x.id) setViewing(null);
       await mediaApi.remove(x.id);
-      await qc.invalidateQueries({ queryKey: qk.media });
+      await Promise.all([qc.invalidateQueries({ queryKey: qk.media }), qc.invalidateQueries({ queryKey: qk.summary })]);
       toast(`Deleted “${x.title}”`);
     } catch (e) {
       toast((e as Error).message, 'warn');
@@ -135,9 +157,16 @@ export function MediaPage({ kind }: { kind: MediaKind }) {
                     <button type="button" className="sm p" onClick={() => setViewing(x)}>
                       {kind === 'video' ? I.play : I.eye} {kind === 'video' ? 'Watch' : 'View'}
                     </button>
-                    <button type="button" className="sm" onClick={() => download(x)}>
-                      {I.dl} Download
-                    </button>
+                    {canDownload && (
+                      <button type="button" className="sm" onClick={() => download(x)}>
+                        {I.dl} Download
+                      </button>
+                    )}
+                    {canRename(x) && (
+                      <button type="button" className="sm" title="Rename" aria-label={`Rename ${x.title}`} onClick={() => setRenaming({ item: x, title: x.title })}>
+                        {I.pen}
+                      </button>
+                    )}
                     {canDelete(x) && (
                       <button type="button" className="sm d" title="Delete" aria-label={`Delete ${x.title}`} onClick={() => setDeleting(x)}>
                         {I.tr}
@@ -161,7 +190,7 @@ export function MediaPage({ kind }: { kind: MediaKind }) {
         )}
       </div>
 
-      <MediaViewer item={viewing} all={media.data ?? []} onOpen={setViewing} onClose={() => setViewing(null)} onDownload={download} />
+      <MediaViewer item={viewing} all={media.data ?? []} onOpen={setViewing} onClose={() => setViewing(null)} onDownload={canDownload ? download : undefined} />
       <Modal open={!!deleting} onClose={() => setDeleting(null)} id="cfModal" boxClass="cf-box" labelledBy="cfT" role="alertdialog">
         <h3 id="cfT">Delete this file?</h3>
         <p>
@@ -173,6 +202,30 @@ export function MediaPage({ kind }: { kind: MediaKind }) {
           </button>
           <button type="button" className="d" autoFocus onClick={remove}>
             {I.tr} Delete
+          </button>
+        </div>
+      </Modal>
+      <Modal open={!!renaming} onClose={() => !savingName && setRenaming(null)} id="rnModal" labelledBy="rnT">
+        <h3 id="rnT">Rename {c.nm}</h3>
+        <label htmlFor="rnV">
+          File name <span className="req" title="Required">*</span>
+        </label>
+        <input
+          id="rnV"
+          autoFocus
+          maxLength={200}
+          className={renaming && !renaming.title.trim() ? 'bad' : undefined}
+          value={renaming?.title ?? ''}
+          onChange={(e) => renaming && setRenaming({ ...renaming, title: e.target.value })}
+          onKeyDown={(e) => e.key === 'Enter' && saveName()}
+        />
+        <p className="fhint">The new name is shown in the library and used when the file is downloaded. The file itself is not changed.</p>
+        <div className="acts" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" onClick={() => setRenaming(null)} disabled={savingName}>
+            Cancel
+          </button>
+          <button type="button" className="p" onClick={saveName} disabled={savingName}>
+            Save name
           </button>
         </div>
       </Modal>

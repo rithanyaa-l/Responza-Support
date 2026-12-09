@@ -12,8 +12,8 @@ async function main() {
     logger.info(`Responza API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
     if (!env.aiEnabled) logger.info('AI suggestions are off (ANTHROPIC_API_KEY is not set)');
   });
-  // Long uploads of training videos must not be cut off by the default timeouts.
-  server.requestTimeout = 30 * 60 * 1000;
+  // Uploads of large training videos can take a long time: never cut a request off.
+  server.requestTimeout = 0;
 
   const shutdown = (signal: string) => {
     logger.info(`${signal} received, shutting down`);

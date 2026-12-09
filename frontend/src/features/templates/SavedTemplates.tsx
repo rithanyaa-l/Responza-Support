@@ -8,6 +8,7 @@ import { Tx } from '@/components/Icon';
 import { ConfirmDialog } from '@/components/Modal';
 import { useToast } from '@/components/Toast';
 import { copyText, saveBlob } from '@/lib/clipboard';
+import { copyBoth } from '@/lib/text';
 import { useDebounced } from '@/lib/useDebounced';
 import type { Template, TemplateFilters, TemplateSummary } from '@/types/api';
 import { EditTemplateModal } from './EditTemplateModal';
@@ -25,7 +26,6 @@ const SORT_OPTIONS = [
 const TYPE_PILLS = [
   ['all', 'All templates'],
   ['text', '📝 Text template'],
-  ['voice', '🎙️ Voice template'],
 ] as const;
 const DEFAULT_FILTERS: TemplateFilters = { title: '', module: '', keyword: '', type: 'all', starred: false, sort: 'new' };
 
@@ -149,8 +149,8 @@ export function SavedTemplates({ summary }: { summary: TemplateSummary | undefin
           await invalidate();
           toast(r.starred ? 'Template starred' : 'Star removed');
         } else if (a === 'copy') {
-          const ok = await copyText(t.customerReply);
-          toast(ok ? (t.debugNotes ? 'Customer reply copied!' : 'Template copied!') : 'Press Ctrl+C to copy');
+          const ok = await copyText(copyBoth(t.customerReply, t.debugNotes));
+          toast(ok ? 'Template copied (No Problem + Debug)!' : 'Press Ctrl+C to copy');
           await templatesApi.use(t.id);
           await invalidate();
         } else if (a === 'share') setSharing([t]);
@@ -511,7 +511,7 @@ export function SavedTemplates({ summary }: { summary: TemplateSummary | undefin
         </div>
       </details>
 
-      <EditTemplateModal template={editing} modules={summary?.modules ?? []} onClose={() => setEditing(null)} />
+      <EditTemplateModal template={editing} modules={summary?.moduleOptions ?? []} onClose={() => setEditing(null)} />
       <ShareModal items={sharing} onClose={() => setSharing(null)} />
       <ConfirmDialog
         open={!!confirm}

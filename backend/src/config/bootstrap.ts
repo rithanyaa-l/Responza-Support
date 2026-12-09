@@ -10,6 +10,9 @@ import { env } from './env.js';
 /** Makes MongoDB's indexes match the schemas (creates new ones, drops ones no longer defined). */
 export async function syncIndexes() {
   await Promise.all([User, Template, TemplateTrash, MediaFile, AiFeedback].map((m) => m.syncIndexes()));
+  // Voice templates are no longer offered: keep any old ones as text templates.
+  const r = await Template.collection.updateMany({ type: { $ne: 'text' } }, { $set: { type: 'text' } });
+  if (r.modifiedCount) logger.info(`Converted ${r.modifiedCount} voice template(s) to text templates`);
 }
 
 /**

@@ -24,8 +24,9 @@ const schema = z.object({
   ADMIN_EMAIL: z.string().trim().toLowerCase().email('must be a valid email').optional(),
   ADMIN_PASSWORD: z.string().min(8, 'must be at least 8 characters').max(128).optional(),
 
-  MAX_VIDEO_MB: z.coerce.number().positive().default(500),
-  MAX_DOCUMENT_MB: z.coerce.number().positive().default(50),
+  // Upload size caps in MB. 0 (the default) means no limit.
+  MAX_VIDEO_MB: z.coerce.number().min(0).default(0),
+  MAX_DOCUMENT_MB: z.coerce.number().min(0).default(0),
 
   ANTHROPIC_API_KEY: z.string().optional().default(''),
   AI_MODEL: z.string().default('claude-opus-5-5'),

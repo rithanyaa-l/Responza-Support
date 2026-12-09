@@ -1,5 +1,7 @@
 import { Types, type PipelineStage } from 'mongoose';
+import { MediaFile } from '../../models/MediaFile.js';
 import { SEVERITIES, Template, toTemplateDto, type Severity, type TemplateDto } from '../../models/Template.js';
+import type { Role } from '../../models/User.js';
 import { TemplateTrash, UNDO_WINDOW_MS } from '../../models/TemplateTrash.js';
 import { ApiError } from '../../utils/ApiError.js';
 import type { ListQuery, TemplateInput } from './templates.schemas.js';
@@ -10,7 +12,7 @@ const COLLATION = { locale: 'en', strength: 2 } as const;
 interface Actor {
   id: string;
   name: string;
-  role: 'admin' | 'agent';
+  role: Role;
   /** Effective permissions, loaded by requirePermission(). */
   permissions?: string[];
 }
@@ -72,7 +74,6 @@ export async function summary(userId: string) {
   const [agg] = await Template.aggregate<{
     total: { n: number }[];
     starred: { n: number }[];
-    types: { _id: string; n: number }[];
     modules: { _id: string; name: string; n: number; sev: string[] }[];
     keywords: { _id: string; name: string; n: number }[];
   }>([
@@ -80,7 +81,6 @@ export async function summary(userId: string) {
       $facet: {
         total: [{ $count: 'n' }],
         starred: [{ $match: { starredBy: oid(userId) } }, { $count: 'n' }],
-        types: [{ $group: { _id: '$type', n: { $sum: 1 } } }],
         modules: [
           { $match: { module: { $ne: '' } } },
           { $group: { _id: { $toLower: '$module' }, name: { $first: '$module' }, n: { $sum: 1 }, sev: { $push: '$severity' } } },
@@ -96,9 +96,21 @@ export async function summary(userId: string) {
   ]);
 
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
-  const typeCount = (k: string) => agg?.types.find((t) => t._id === k)?.n ?? 0;
   const modules = (agg?.modules ?? []).map((m) => ({ name: m.name, count: m.n })).sort(byName);
   const keywords = (agg?.keywords ?? []).map((k) => ({ name: k.name, count: k.n })).sort(byName);
+
+  // Module names for the create/edit forms: template modules plus any module added in Videos or Documents.
+  const mediaModules = (await MediaFile.distinct('metadata.module')) as string[];
+  const known = new Set(modules.map((m) => m.name.toLowerCase()));
+  const moduleOptions = [...modules];
+  for (const raw of mediaModules) {
+    const name = String(raw ?? '').trim();
+    if (name && !known.has(name.toLowerCase())) {
+      known.add(name.toLowerCase());
+      moduleOptions.push({ name, count: 0 });
+    }
+  }
+  moduleOptions.sort(byName);
 
   const coverage = (agg?.modules ?? [])
     .map((m) => {
@@ -111,8 +123,9 @@ export async function summary(userId: string) {
   const total = agg?.total[0]?.n ?? 0;
   return {
     stats: { templates: total, modules: modules.length, keywords: keywords.length, starred: agg?.starred[0]?.n ?? 0 },
-    typeCounts: { all: total, text: typeCount('text'), voice: typeCount('voice') },
+    typeCounts: { all: total, text: total },
     modules,
+    moduleOptions,
     keywords,
     coverage,
   };
@@ -227,7 +240,7 @@ export function normalizeImportRow(o: Record<string, unknown>) {
     keywords: normalizeKeywords(o.keywords ?? o.kw ?? o.tags ?? []),
     module: pick(o, 'module', 'module_name', 'module name').slice(0, 120),
     severity: SEVERITIES.find((s) => s.toLowerCase() === sev) ?? 'Medium',
-    type: /voice/i.test(str(o.type)) ? ('voice' as const) : ('text' as const),
+    type: 'text' as const,
     customerReply: np.slice(0, 20_000),
     debugNotes: dbg.slice(0, 20_000),
   };

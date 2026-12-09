@@ -17,6 +17,9 @@ export function splitBody(body: string): { np: string; dbg: string } {
 
 export const fullBody = (t: Template) => joinBody(t.customerReply, t.debugNotes);
 
+/** Text put on the clipboard by the copy buttons: both parts with their headings; an empty part reads NIL. */
+export const copyBoth = (np: string, dbg: string) => `${H1}\n${np.trim() || 'NIL'}\n\n🛠 ${H2}\n${dbg.trim() || 'NIL'}`;
+
 export const tn = (n: number) => (n === 1 ? 'Template' : 'Templates');
 
 export function ago(ts: string | number | Date): string {

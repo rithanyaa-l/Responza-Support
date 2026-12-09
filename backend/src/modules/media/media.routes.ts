@@ -7,6 +7,7 @@ import { ApiError } from '../../utils/ApiError.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import { idParams } from '../../utils/objectId.js';
 import { signFileToken, verifyFileToken } from '../../utils/tokens.js';
+import { filenameForTitle } from './fileTypes.js';
 import { mediaBucket } from './gridfs.js';
 import { handleUpload } from './media.upload.js';
 
@@ -48,6 +49,7 @@ mediaRouter.get(
       throw ApiError.unauthorized('This link has expired. Open the file again.');
     }
     if (payload.mid !== req.params.id) throw ApiError.forbidden();
+    if (download === '1' && !payload.dl) throw ApiError.forbidden("You don't have access to download files. Ask your admin.");
 
     const file = await MediaFile.findById(req.params.id).lean();
     if (!file) throw ApiError.notFound('This file could not be found');
@@ -111,9 +113,29 @@ mediaRouter.post(
   asyncHandler(async (req, res) => {
     if (!(await MediaFile.exists({ _id: req.params.id }))) throw ApiError.notFound('This file could not be found');
     const id = req.params.id!;
-    const token = encodeURIComponent(signFileToken({ sub: req.user!.id, mid: id }));
+    const canDownload = has(req, 'media.download');
+    const token = encodeURIComponent(signFileToken({ sub: req.user!.id, mid: id, dl: canDownload }));
     const base = `/api/media/${id}/file?token=${token}`;
-    res.json({ url: base, downloadUrl: `${base}&download=1` });
+    res.json({ url: base, downloadUrl: canDownload ? `${base}&download=1` : null });
+  }),
+);
+
+const renameBody = z.object({ title: z.string().trim().min(1, 'File name is required').max(200) });
+
+/** Rename a file: the uploader (with upload access) or anyone who may manage every file. */
+mediaRouter.patch(
+  '/:id',
+  validate({ params: idParams, body: renameBody }),
+  asyncHandler(async (req, res) => {
+    const file = await MediaFile.findById(req.params.id).lean();
+    if (!file) throw ApiError.notFound('This file could not be found');
+    const own = String(file.metadata?.uploadedById) === req.user!.id;
+    if (!has(req, 'media.delete_any') && !(own && has(req, 'media.upload'))) {
+      throw ApiError.forbidden('You can only rename files you uploaded.');
+    }
+    const { title } = req.body as z.infer<typeof renameBody>;
+    await MediaFile.updateOne({ _id: file._id }, { $set: { 'metadata.title': title, filename: filenameForTitle(title, file.filename) } });
+    res.json({ item: toMediaDto((await MediaFile.findById(file._id).lean())!) });
   }),
 );
 

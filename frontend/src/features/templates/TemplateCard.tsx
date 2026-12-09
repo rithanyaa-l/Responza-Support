@@ -66,7 +66,6 @@ export const TemplateCard = memo(function TemplateCard({ t, open, picked, canDel
     onAction(a, t, e.currentTarget);
   };
   const sev = t.severity || 'Medium';
-  const hasParts = !!t.debugNotes;
   const checkbox = (
     <input type="checkbox" className="chk" data-id={t.id} checked={picked} aria-label="Select template" onChange={(e) => onPick(t.id, e.target.checked)} />
   );
@@ -81,7 +80,7 @@ export const TemplateCard = memo(function TemplateCard({ t, open, picked, canDel
           {TRASH}
         </button>
       )}
-      <button className="cpi" onClick={act('copy')} aria-label="Copy template" title="Copy template">
+      <button className="cpi" onClick={act('copy')} aria-label="Copy template" title="Copy both parts (No Problem + Debug)">
         {COPY}
       </button>
       {t.module ? (
@@ -99,7 +98,7 @@ export const TemplateCard = memo(function TemplateCard({ t, open, picked, canDel
       <h3>
         {t.title ? t.title : <span className="mut">Untitled template</span>} <span className={`pill ${sev}`}>{sev}</span>
         <span className="ty">
-          <Tx>{t.type === 'voice' ? '🎙️ Voice' : '📝 Text'}</Tx>
+          <Tx>📝 Text</Tx>
         </span>
       </h3>
       <div className="tg">
@@ -109,25 +108,19 @@ export const TemplateCard = memo(function TemplateCard({ t, open, picked, canDel
           </span>
         ))}
       </div>
-      <div className={`pre${hasParts ? ' parts' : ''}`}>
-        {hasParts ? (
-          <>
-            <div className="pp ok">
-              <span className="pph">
-                <Tx>{`✅ ${H1}`}</Tx>
-              </span>
-              <span className="paud">for customer reply</span>
-              <div className="pt">{t.customerReply}</div>
-            </div>
-            <div className="pp dbg">
-              <span className="pph">🛠 {H2}</span>
-              <span className="paud">for tech team debug</span>
-              <div className="pt">{t.debugNotes}</div>
-            </div>
-          </>
-        ) : (
-          t.customerReply
-        )}
+      <div className="pre parts">
+        <div className="pp ok">
+          <span className="pph">
+            <Tx>{`✅ ${H1}`}</Tx>
+          </span>
+          <span className="paud">for customer reply</span>
+          <div className={`pt${t.customerReply.trim() ? '' : ' nil'}`}>{t.customerReply.trim() || 'NIL'}</div>
+        </div>
+        <div className="pp dbg">
+          <span className="pph">🛠 {H2}</span>
+          <span className="paud">for tech team debug · optional</span>
+          <div className={`pt${t.debugNotes.trim() ? '' : ' nil'}`}>{t.debugNotes.trim() || 'NIL'}</div>
+        </div>
       </div>
       <a href="#" className="rm" onClick={act('view')}>
         {open ? 'Show less' : 'Read more'}

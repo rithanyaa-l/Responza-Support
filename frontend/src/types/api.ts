@@ -1,6 +1,6 @@
-export type Role = 'admin' | 'agent';
+export type Role = 'admin' | 'agent' | 'support';
 export type Severity = 'Low' | 'Medium' | 'High' | 'Critical';
-export type TemplateType = 'text' | 'voice';
+export type TemplateType = 'text';
 export type MediaKind = 'video' | 'doc';
 
 export type Permission =
@@ -11,6 +11,7 @@ export type Permission =
   | 'templates.import'
   | 'templates.export'
   | 'media.upload'
+  | 'media.download'
   | 'media.delete_own'
   | 'media.delete_any'
   | 'ai.use';
@@ -87,8 +88,10 @@ export interface CoverageRow {
 }
 export interface TemplateSummary {
   stats: { templates: number; modules: number; keywords: number; starred: number };
-  typeCounts: { all: number; text: number; voice: number };
+  typeCounts: { all: number; text: number };
   modules: NameCount[];
+  /** Template modules plus modules added in Videos / Documents, for the create and edit forms. */
+  moduleOptions: NameCount[];
   keywords: NameCount[];
   coverage: CoverageRow[];
 }

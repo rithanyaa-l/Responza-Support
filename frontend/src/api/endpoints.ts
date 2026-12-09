@@ -32,14 +32,15 @@ export const authApi = {
 
 export const usersApi = {
   list: () => api.get<{ items: User[] }>('/users'),
-  create: (u: { name: string; email: string; password: string; role: Role; designation: string; team: string }) =>
-    api.post<{ user: User }>('/users', u),
+  create: (u: { name: string; email: string; password: string; role: Role; team: string }) => api.post<{ user: User }>('/users', u),
   update: (
     id: string,
     u: Partial<Pick<User, 'name' | 'role' | 'active' | 'designation' | 'team'>> & { permissions?: Permission[] | null },
   ) => api.patch<{ user: User }>(`/users/${id}`, u),
   accessCatalog: () =>
-    api.get<{ permissions: PermissionInfo[]; defaults: { agent: Permission[]; admin: Permission[] } }>('/users/access-catalog'),
+    api.get<{ permissions: PermissionInfo[]; defaults: Record<Role, Permission[]>; blocked: { support: Permission[] } }>(
+      '/users/access-catalog',
+    ),
   resetPassword: (id: string, password: string) => api.post<void>(`/users/${id}/reset-password`, { password }),
 };
 
@@ -81,15 +82,18 @@ export const matchApi = {
 
 export const mediaApi = {
   list: () => api.get<{ items: MediaItem[] }>('/media'),
-  access: (id: string) => api.post<{ url: string; downloadUrl: string }>(`/media/${id}/access`),
+  access: (id: string) => api.post<{ url: string; downloadUrl: string | null }>(`/media/${id}/access`),
   remove: (id: string) => api.del<void>(`/media/${id}`),
-  upload: (kind: MediaKind, module: string, related: string[], files: File[], onProgress: (pct: number) => void) => {
+  rename: (id: string, title: string) => api.patch<{ item: MediaItem }>(`/media/${id}`, { title }),
+  /** `titles[i]` names `files[i]`; an empty title keeps the name taken from the file. */
+  upload: (kind: MediaKind, module: string, related: string[], files: File[], onProgress: (pct: number) => void, titles: string[] = []) => {
     const form = new FormData();
     // Fields first: the server needs them before it starts streaming the files.
     form.append('kind', kind);
     form.append('module', module);
     related.forEach((r) => form.append('related', r));
+    files.forEach((_, i) => form.append('title', (titles[i] ?? '').trim()));
     files.forEach((f) => form.append('files', f, f.name));
-    return uploadForm<{ items: MediaItem[]; skipped: string[] }>('/media', form, onProgress);
+    return uploadForm<{ items: MediaItem[] }>('/media', form, onProgress);
   },
 };

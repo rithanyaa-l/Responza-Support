@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Tx } from '../Icon';
 
 export const CHECK_SVG = (
@@ -17,6 +17,32 @@ export interface Option {
   label: string;
 }
 
+/** Opens the menu upwards when there is not enough room below it (e.g. near the bottom of a popup). */
+export function useFlipUp(open: boolean, wrap: RefObject<HTMLElement | null>) {
+  const [up, setUp] = useState(false);
+  useEffect(() => {
+    if (!open || !wrap.current) return;
+    const r = wrap.current.getBoundingClientRect();
+    const below = window.innerHeight - r.bottom;
+    setUp(below < 260 && r.top > below);
+  }, [open, wrap]);
+  return up;
+}
+
+/** Closes when the user presses anywhere outside `wrap` (capture phase, so other dropdowns cannot swallow it). */
+export function useOutsideClose(open: boolean, wrap: RefObject<HTMLElement | null>, close: () => void) {
+  const fn = useRef(close);
+  fn.current = close;
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) fn.current();
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [open, wrap]);
+}
+
 interface Props {
   id?: string;
   value: string;
@@ -33,26 +59,21 @@ interface Props {
  */
 export function Dropdown({ id, value, options, placeholder, onChange, bad, disabled }: Props) {
   const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
   const wrap = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const current = options.find((o) => o.value === value);
+  const up = useFlipUp(open, wrap);
+  useOutsideClose(open, wrap, () => setOpen(false));
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !wrap.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('click', close);
-    document.addEventListener('keydown', close);
-    return () => {
-      document.removeEventListener('click', close);
-      document.removeEventListener('keydown', close);
-    };
-  }, [open]);
-
-  const step = (dir: 1 | -1) => {
-    const i = options.findIndex((o) => o.value === value);
-    const next = options[Math.max(0, Math.min(options.length - 1, i + dir))];
-    if (next) onChange(next.value);
+  const show = () => {
+    setActive(Math.max(0, options.findIndex((o) => o.value === value)));
+    setOpen(true);
+  };
+  const choose = (v: string) => {
+    onChange(v);
+    setOpen(false);
+    button.current?.focus();
   };
 
   return (
@@ -65,19 +86,28 @@ export function Dropdown({ id, value, options, placeholder, onChange, bad, disab
       </select>
       <div className={`dd${open ? ' open' : ''}`} ref={wrap}>
         <button
+          ref={button}
           type="button"
           className={`ddb${!current ? ' ph' : ''}`}
           aria-haspopup="listbox"
           aria-expanded={open}
+          aria-label={id ? undefined : current?.label ?? placeholder}
           disabled={disabled}
-          onClick={(e) => {
-            e.stopPropagation();
-            setOpen((o) => !o);
-          }}
+          onClick={() => (open ? setOpen(false) : show())}
           onKeyDown={(e) => {
+            if (e.key === 'Escape' || e.key === 'Tab') {
+              // Escape closes only the menu, not the popup the dropdown sits in.
+              if (open && e.key === 'Escape') e.stopPropagation();
+              setOpen(false);
+              return;
+            }
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
               e.preventDefault();
-              step(e.key === 'ArrowDown' ? 1 : -1);
+              if (!open) return show();
+              setActive((k) => (e.key === 'ArrowDown' ? Math.min(options.length - 1, k + 1) : Math.max(0, k - 1)));
+            } else if ((e.key === 'Enter' || e.key === ' ') && open && options[active]) {
+              e.preventDefault();
+              choose(options[active]!.value);
             }
           }}
         >
@@ -86,17 +116,15 @@ export function Dropdown({ id, value, options, placeholder, onChange, bad, disab
           </span>
           {CHEVRON_SVG}
         </button>
-        <div className="ddm" role="listbox" hidden={!open}>
-          {options.map((o) => (
+        <div className={`ddm${up ? ' up' : ''}`} role="listbox" hidden={!open}>
+          {options.map((o, i) => (
             <div
               key={o.value}
-              className={`ddo${o.value === value ? ' sel' : ''}`}
+              className={`ddo${o.value === value ? ' sel' : ''}${i === active ? ' act' : ''}`}
               role="option"
               aria-selected={o.value === value}
-              onClick={() => {
-                onChange(o.value);
-                setOpen(false);
-              }}
+              onMouseEnter={() => setActive(i)}
+              onClick={() => choose(o.value)}
             >
               <span className="ddl">
                 <Tx>{o.label}</Tx>

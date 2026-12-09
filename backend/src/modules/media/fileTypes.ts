@@ -1,5 +1,3 @@
-import type { MediaKind } from '../../models/MediaFile.js';
-
 const MIME_BY_EXT: Record<string, string> = {
   pdf: 'application/pdf',
   doc: 'application/msword',
@@ -26,21 +24,19 @@ const MIME_BY_EXT: Record<string, string> = {
   avi: 'video/x-msvideo',
 };
 
-const ALLOWED_EXT: Record<MediaKind, Set<string>> = {
-  video: new Set(['mp4', 'm4v', 'mov', 'webm', 'mkv', 'avi']),
-  doc: new Set(['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv', 'md', 'rtf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'svg']),
-};
-
+// Any file type may be uploaded. Files are always served with a sandboxing Content-Security-Policy,
+// so even HTML or SVG files cannot run scripts when opened.
 export const extOf = (name: string) => (name.split('.').pop() ?? '').toLowerCase();
-
-export function isAllowed(kind: MediaKind, filename: string, mime: string): boolean {
-  const ext = extOf(filename);
-  if (ALLOWED_EXT[kind].has(ext)) return true;
-  return kind === 'video' && /^video\//.test(mime);
-}
 
 export const mimeFor = (filename: string, fallback: string) =>
   MIME_BY_EXT[extOf(filename)] ?? (fallback || 'application/octet-stream');
+
+/** The stored file name for a chosen display name: the name plus the original file's extension. */
+export const filenameForTitle = (title: string, original: string) => {
+  const ext = original.includes('.') ? extOf(original) : '';
+  const base = safeFilename(title.trim()).replace(/[<>:|?*]/g, '').trim() || 'file';
+  return ext && !base.toLowerCase().endsWith(`.${ext}`) ? `${base}.${ext}` : base;
+};
 
 export const titleFromFilename = (name: string) =>
   name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 200) || 'Untitled';

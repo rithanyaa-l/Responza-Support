@@ -14,6 +14,8 @@ export interface RefreshPayload {
 export interface FilePayload {
   sub: string;
   mid: string;
+  /** True when the user may download the file (not only view it). */
+  dl?: boolean;
 }
 
 const ISSUER = 'responza';

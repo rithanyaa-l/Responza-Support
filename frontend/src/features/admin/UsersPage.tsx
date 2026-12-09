@@ -3,29 +3,39 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { usersApi } from '@/api/endpoints';
 import { useAuth } from '@/auth/AuthProvider';
 import { Dropdown } from '@/components/form/Dropdown';
+import { PasswordInput } from '@/components/form/PasswordInput';
 import { Tx } from '@/components/Icon';
 import { Modal } from '@/components/Modal';
 import { useToast } from '@/components/Toast';
 import { ago } from '@/lib/text';
 import type { Permission, PermissionInfo, Role, User } from '@/types/api';
 
+export const ROLE_LABEL: Record<Role, string> = { admin: 'Admin', agent: 'Agent', support: 'Support' };
 const ROLE_OPTIONS = [
-  { value: 'agent', label: 'Agent' },
   { value: 'admin', label: 'Admin' },
+  { value: 'agent', label: 'Agent' },
+  { value: 'support', label: 'Support' },
 ];
-const emptyNew = { name: '', email: '', password: '', role: 'agent' as Role, designation: '', team: '' };
+const ROLE_HELP: Record<Role, string> = {
+  admin: 'Can do everything, including Manage access.',
+  agent: 'Gets the Agent permissions; you can change them with Permissions.',
+  support: 'Gets the Support permissions; you can change them with Permissions. Support can never download or delete.',
+};
+const emptyNew = { name: '', email: '', password: '', role: 'agent' as Role, team: '' };
 
-/** Popup where an admin ticks what one agent may do. */
+/** Popup where an admin ticks what one agent or support user may do. */
 function PermissionsModal({
   user,
   catalog,
   defaults,
+  blocked,
   onClose,
   onSaved,
 }: {
   user: User | null;
   catalog: PermissionInfo[];
   defaults: Permission[];
+  blocked: Permission[];
   onClose: () => void;
   onSaved: () => Promise<unknown>;
 }) {
@@ -47,6 +57,7 @@ function PermissionsModal({
     return [...m.entries()];
   }, [catalog]);
 
+  const roleName = user ? ROLE_LABEL[user.role] : '';
   const sameAsDefaults = picked.size === defaults.length && defaults.every((p) => picked.has(p));
   const toggle = (p: Permission, on: boolean) =>
     setPicked((s) => {
@@ -62,7 +73,7 @@ function PermissionsModal({
     try {
       await usersApi.update(user.id, { permissions });
       await onSaved();
-      toast(permissions ? `Access updated for ${user.name}` : `${user.name} is back on Agent defaults`);
+      toast(permissions ? `Access updated for ${user.name}` : `${user.name} is back on ${roleName} defaults`);
       onClose();
     } catch (e) {
       toast((e as Error).message, 'warn');
@@ -79,31 +90,41 @@ function PermissionsModal({
             <Tx>{`🏷️ Access for ${user.name}`}</Tx>
           </h3>
           <p className="mut">
-            {user.email} · Agent. Changes apply on their next action; they don&apos;t need to sign in again.
+            {user.email} · {roleName}. Changes apply on their next action; they don&apos;t need to sign in again.
           </p>
           {groups.map(([group, perms]) => (
             <div key={group} style={{ marginTop: 12 }}>
               <label>{group}</label>
-              {perms.map((p) => (
-                <label key={p.key} className="sa" style={{ alignItems: 'flex-start', fontWeight: 500, margin: '6px 0' }}>
-                  <input type="checkbox" className="chk" style={{ marginTop: 3 }} checked={picked.has(p.key)} onChange={(e) => toggle(p.key, e.target.checked)} />
-                  <span>
-                    <b style={{ fontWeight: 600 }}>{p.label}</b>
-                    {defaults.includes(p.key) && <span className="mut"> · default</span>}
-                    <br />
-                    <span className="mut">{p.description}</span>
-                  </span>
-                </label>
-              ))}
+              {perms.map((p) => {
+                const locked = blocked.includes(p.key);
+                return (
+                  <label key={p.key} className={`sa perm${locked ? ' locked' : ''}`}>
+                    <input
+                      type="checkbox"
+                      className="chk"
+                      checked={!locked && picked.has(p.key)}
+                      disabled={locked}
+                      onChange={(e) => toggle(p.key, e.target.checked)}
+                    />
+                    <span>
+                      <b>{p.label}</b>
+                      {defaults.includes(p.key) && <span className="mut"> · default</span>}
+                      {locked && <span className="mut"> · not allowed for Support</span>}
+                      <br />
+                      <span className="mut">{p.description}</span>
+                    </span>
+                  </label>
+                );
+              })}
             </div>
           ))}
           <div className="acts" style={{ justifyContent: 'space-between' }}>
-            <button disabled={busy || (!user.customPermissions && sameAsDefaults)} onClick={() => save(null)} title="Use the standard Agent permissions">
-              <Tx>↩ Reset to Agent defaults</Tx>
+            <button disabled={busy || (!user.customPermissions && sameAsDefaults)} onClick={() => save(null)} title={`Use the standard ${roleName} permissions`}>
+              <Tx>{`↩ Reset to ${roleName} defaults`}</Tx>
             </button>
             <div className="fbtn">
               <button onClick={onClose}>Cancel</button>
-              <button className="p" disabled={busy} onClick={() => save(sameAsDefaults ? null : [...picked])}>
+              <button className="p" disabled={busy} onClick={() => save(sameAsDefaults ? null : [...picked].filter((p) => !blocked.includes(p)))}>
                 <Tx>💾 Save access</Tx>
               </button>
             </div>
@@ -114,7 +135,7 @@ function PermissionsModal({
   );
 }
 
-/** Admin screen: add people, set Admin/Agent access, per-user permissions, disable, reset password. */
+/** Admin screen: add people, set Admin / Agent / Support access, per-user permissions, disable, reset password. */
 export function UsersPage() {
   const { user: me } = useAuth();
   const { toast } = useToast();
@@ -143,7 +164,7 @@ export function UsersPage() {
     try {
       await usersApi.update(u.id, patch);
       await refresh();
-      toast(`${u.name} updated`);
+      toast(patch.role ? `${u.name} is now ${ROLE_LABEL[patch.role]}` : `${u.name} updated`);
     } catch (e) {
       toast((e as Error).message, 'warn');
     }
@@ -182,22 +203,21 @@ export function UsersPage() {
             <Dropdown id="ur" value={form.role} options={ROLE_OPTIONS} onChange={(v) => setForm({ ...form, role: v as Role })} />
           </div>
         </div>
-        <div className="two three">
+        <div className="two">
           <div>
             <label htmlFor="up">
               Temporary password<span className="req" title="Required">*</span>
             </label>
-            <input id="up" type="password" autoComplete="new-password" placeholder="8+ characters, letters and numbers" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
-          </div>
-          <div>
-            <label htmlFor="ud">Role / designation</label>
-            <input id="ud" placeholder="e.g. Support Executive" value={form.designation} onChange={(e) => setForm({ ...form, designation: e.target.value })} />
+            <PasswordInput id="up" autoComplete="new-password" placeholder="8+ characters, letters and numbers" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
           </div>
           <div>
             <label htmlFor="ut">Team / department</label>
             <input id="ut" placeholder="e.g. Customer Support" value={form.team} onChange={(e) => setForm({ ...form, team: e.target.value })} />
           </div>
         </div>
+        <p className="fhint">
+          <b>{ROLE_LABEL[form.role]}:</b> {ROLE_HELP[form.role]}
+        </p>
         <div className="acts">
           <button className="p" onClick={submitNew} disabled={create.isPending}>
             Create account
@@ -211,7 +231,8 @@ export function UsersPage() {
             <Tx>{`🧑 Manage access (${users.data?.length ?? 0})`}</Tx>
           </h2>
           <span className="mut">
-            Admins can do everything, including managing access. Agents get the standard Agent permissions; use Permissions to change them for one person.
+            Admins can do everything, including managing access. Agents and Support get their standard permissions; use Permissions to choose what one
+            person can do. Support can never download or delete.
           </span>
         </div>
         <div className="acc-wrap">
@@ -244,10 +265,9 @@ export function UsersPage() {
                         <i className="acc-av" aria-hidden="true">
                           {u.name.trim().charAt(0).toUpperCase()}
                         </i>
-                        <div className="acc-nm" title={`${u.name}${u.designation ? ` · ${u.designation}` : ''}\n${u.email}`}>
+                        <div className="acc-nm" title={`${u.name}\n${u.email}`}>
                           <span className="acc-l1">
                             <b>{u.name}</b>
-                            {u.designation && <span className="mut"> · {u.designation}</span>}
                           </span>
                           <span className="acc-mail">{u.email}</span>
                         </div>
@@ -255,13 +275,9 @@ export function UsersPage() {
                     </td>
                     <td>
                       {self ? (
-                        <span className="acc-role">{u.role === 'admin' ? 'Admin' : 'Agent'}</span>
+                        <span className="acc-role">{ROLE_LABEL[u.role]}</span>
                       ) : (
-                        <Dropdown
-                          value={u.role}
-                          options={ROLE_OPTIONS}
-                          onChange={(v) => v !== u.role && update(u, { role: v as Role })}
-                        />
+                        <Dropdown value={u.role} options={ROLE_OPTIONS} onChange={(v) => v !== u.role && update(u, { role: v as Role })} />
                       )}
                     </td>
                     <td title={u.permissions.map(labelOf).join('\n')}>
@@ -286,7 +302,7 @@ export function UsersPage() {
                         <span className="mst s-good">You</span>
                       ) : (
                         <div className="acc-acts">
-                          {u.role === 'agent' && (
+                          {u.role !== 'admin' && (
                             <button className="sm p" onClick={() => setEditing(u)} disabled={!catalog.data}>
                               Permissions
                             </button>
@@ -311,7 +327,8 @@ export function UsersPage() {
       <PermissionsModal
         user={editing}
         catalog={catalog.data?.permissions ?? []}
-        defaults={catalog.data?.defaults.agent ?? []}
+        defaults={editing ? (catalog.data?.defaults[editing.role] ?? []) : []}
+        blocked={editing?.role === 'support' ? (catalog.data?.blocked.support ?? []) : []}
         onClose={() => setEditing(null)}
         onSaved={refresh}
       />
@@ -320,7 +337,7 @@ export function UsersPage() {
         <h3 id="rph">Reset password for {reset?.user.name}</h3>
         <p className="mut">They will be signed out everywhere and must use the new password.</p>
         <label htmlFor="rpv">New password</label>
-        <input id="rpv" type="password" autoComplete="new-password" value={reset?.password ?? ''} onChange={(e) => reset && setReset({ ...reset, password: e.target.value })} />
+        <PasswordInput id="rpv" autoComplete="new-password" placeholder="8+ characters, letters and numbers" value={reset?.password ?? ''} onChange={(e) => reset && setReset({ ...reset, password: e.target.value })} />
         <div className="acts" style={{ justifyContent: 'flex-end' }}>
           <button onClick={() => setReset(null)}>Cancel</button>
           <button

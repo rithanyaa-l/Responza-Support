@@ -78,12 +78,18 @@ describe('auth', () => {
 });
 
 describe('templates', () => {
-  it('validates required fields', async () => {
-    const res = await request(app)
-      .post('/api/templates')
-      .set('Authorization', `Bearer ${agentToken}`)
-      .send({ ...validTemplate, debugNotes: '' });
-    expect(res.status).toBe(400);
+  it('validates required fields; the debug part and voice type are not accepted as before', async () => {
+    const auth = { Authorization: `Bearer ${agentToken}` };
+    expect((await request(app).post('/api/templates').set(auth).send({ ...validTemplate, customerReply: '' })).status).toBe(400);
+    const noType: Partial<typeof validTemplate> = { ...validTemplate };
+    delete noType.type;
+    expect((await request(app).post('/api/templates').set(auth).send(noType)).status).toBe(400);
+    expect((await request(app).post('/api/templates').set(auth).send({ ...validTemplate, type: 'voice' })).status).toBe(400);
+    // "Problem? Let's Debug!" is optional.
+    const ok = await request(app).post('/api/templates').set(auth).send({ ...validTemplate, title: 'No debug', debugNotes: '' });
+    expect(ok.status).toBe(201);
+    expect(ok.body.template.debugNotes).toBe('');
+    await Template.deleteOne({ _id: ok.body.template.id });
   });
 
   it('creates, stars, filters, deletes and restores', async () => {
@@ -193,7 +199,7 @@ describe('learning hub files', () => {
       .field('module', 'FIS')
       .attach('files', Buffer.from(content), { filename: name, contentType: 'text/plain' });
 
-  it('stores one record per upload, refuses an identical file, and deletes file + chunks together', async () => {
+  it('stores one record per upload, accepts identical files and any type, and deletes file + chunks together', async () => {
     const db = mongoose.connection.db!;
     const first = await upload(agentToken, 'guide.txt', 'Step 1: open the report');
     expect(first.status).toBe(201);
@@ -203,20 +209,84 @@ describe('learning hub files', () => {
     expect(await db.collection('media.files').countDocuments()).toBe(1);
     expect(await db.collection('media.chunks').countDocuments()).toBe(1);
 
-    // Same bytes under another name: skipped, nothing new stored.
-    const again = await upload(agentToken, 'guide-copy.txt', 'Step 1: open the report');
+    // The same file again is stored again: no duplicate check.
+    const again = await upload(agentToken, 'guide.txt', 'Step 1: open the report');
     expect(again.status).toBe(201);
-    expect(again.body.items).toHaveLength(0);
-    expect(again.body.skipped).toEqual(['guide-copy.txt']);
-    expect(await db.collection('media.files').countDocuments()).toBe(1);
-    expect(await db.collection('media.chunks').countDocuments()).toBe(1);
+    expect(again.body.items).toHaveLength(1);
+    const againId = again.body.items[0].id as string;
+
+    // Any file type is accepted, for videos and documents alike.
+    const odd = await request(app)
+      .post('/api/media')
+      .set('Authorization', `Bearer ${agentToken}`)
+      .field('kind', 'video')
+      .field('module', 'FIS')
+      .attach('files', Buffer.from('raw capture'), { filename: 'capture.xyz', contentType: 'application/octet-stream' });
+    expect(odd.status).toBe(201);
+    const oddId = odd.body.items[0].id as string;
+
+    // A name chosen at upload is used, and the file can be renamed later; the extension is kept.
+    const named = await request(app)
+      .post('/api/media')
+      .set('Authorization', `Bearer ${agentToken}`)
+      .field('kind', 'doc')
+      .field('module', 'FIS')
+      .field('title', 'Month end checklist')
+      .attach('files', Buffer.from('checklist'), { filename: 'scan_0001.pdf', contentType: 'application/pdf' });
+    expect(named.status).toBe(201);
+    expect(named.body.items[0]).toMatchObject({ title: 'Month end checklist', filename: 'Month end checklist.pdf' });
+    const namedId = named.body.items[0].id as string;
+    const renamed = await request(app).patch(`/api/media/${namedId}`).set('Authorization', `Bearer ${agentToken}`).send({ title: 'Year end checklist' });
+    expect(renamed.status).toBe(200);
+    expect(renamed.body.item).toMatchObject({ title: 'Year end checklist', filename: 'Year end checklist.pdf' });
+    expect((await request(app).patch(`/api/media/${namedId}`).set('Authorization', `Bearer ${agentToken}`).send({ title: ' ' })).status).toBe(400);
+    await request(app).delete(`/api/media/${namedId}`).set('Authorization', `Bearer ${agentToken}`);
+    expect(await db.collection('media.files').countDocuments()).toBe(3);
 
     const list = await request(app).get('/api/media').set('Authorization', `Bearer ${agentToken}`);
-    expect(list.body.items.map((i: { id: string }) => i.id)).toEqual([id]);
+    expect(list.body.items.map((i: { id: string }) => i.id).sort()).toEqual([id, againId, oddId].sort());
+    for (const extra of [againId, oddId]) await request(app).delete(`/api/media/${extra}`).set('Authorization', `Bearer ${agentToken}`);
+
+    // A module added with a file is offered in the template forms too.
+    const summary = await request(app).get('/api/templates/summary').set('Authorization', `Bearer ${agentToken}`);
+    expect(summary.body.moduleOptions.map((m: { name: string }) => m.name)).toContain('FIS');
 
     expect((await request(app).delete(`/api/media/${id}`).set('Authorization', `Bearer ${agentToken}`)).status).toBe(204);
     expect(await db.collection('media.files').countDocuments()).toBe(0);
     expect(await db.collection('media.chunks').countDocuments()).toBe(0);
+  });
+
+  it('never lets support users download or delete', async () => {
+    const admin = { Authorization: `Bearer ${adminToken}` };
+    const made = await request(app)
+      .post('/api/users')
+      .set(admin)
+      .send({ name: 'Sam Support', email: 'support@test.io', password: 'Support12345', role: 'support' });
+    expect(made.status).toBe(201);
+    expect(made.body.user.permissions).not.toContain('media.download');
+    expect(made.body.user.permissions).not.toContain('templates.export');
+
+    // An admin cannot grant them download or delete.
+    const bad = await request(app).patch(`/api/users/${made.body.user.id}`).set(admin).send({ permissions: ['media.download'] });
+    expect(bad.status).toBe(400);
+
+    const support = { Authorization: `Bearer ${await signIn('support@test.io', 'Support12345')}` };
+    const file = await upload(adminToken, 'support-guide.txt', 'Support guide content');
+    const fid = file.body.items[0].id as string;
+
+    const access = await request(app).post(`/api/media/${fid}/access`).set(support);
+    expect(access.status).toBe(200);
+    expect(access.body.downloadUrl).toBeNull();
+    expect((await request(app).get(access.body.url)).status).toBe(200);
+    expect((await request(app).get(`${access.body.url}&download=1`)).status).toBe(403);
+
+    expect((await request(app).delete(`/api/media/${fid}`).set(support)).status).toBe(403);
+    const t = await request(app).post('/api/templates').set(support).send({ ...validTemplate, title: 'By support' });
+    expect(t.status).toBe(201);
+    expect((await request(app).delete(`/api/templates/${t.body.template.id}`).set(support)).status).toBe(403);
+    expect((await request(app).get('/api/templates/export').query({ ids: t.body.template.id }).set(support)).status).toBe(403);
+
+    await request(app).delete(`/api/media/${fid}`).set(admin);
   });
 });
 

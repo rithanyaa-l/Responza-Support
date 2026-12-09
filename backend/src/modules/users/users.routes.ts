@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { AGENT_DEFAULTS, ALL_PERMISSIONS, PERMISSION_CATALOG, isPermission } from '../../config/permissions.js';
+import { ALL_PERMISSIONS, PERMISSION_CATALOG, ROLE_DEFAULTS, SUPPORT_BLOCKED, isPermission } from '../../config/permissions.js';
 import { requireAuth, requirePermission, requireRole } from '../../middleware/auth.js';
 import { validate } from '../../middleware/validate.js';
 import { ROLES, User, toPublicUser } from '../../models/User.js';
@@ -15,7 +15,6 @@ const createBody = z.object({
   email: z.string().trim().toLowerCase().email('Enter a valid email address'),
   password,
   role: z.enum(ROLES).default('agent'),
-  designation: z.string().trim().max(120).default(''),
   team: z.string().trim().max(120).default(''),
 });
 
@@ -26,7 +25,7 @@ const updateBody = z
     active: z.boolean(),
     designation: z.string().trim().max(120),
     team: z.string().trim().max(120),
-    /** Custom permissions for an agent, or null to go back to the role defaults. */
+    /** Custom permissions for an agent or support user, or null to go back to the role defaults. */
     permissions: z
       .array(z.string().refine(isPermission, 'Unknown permission'))
       .max(ALL_PERMISSIONS.length)
@@ -43,7 +42,7 @@ usersRouter.use(requireAuth, requirePermission(), requireRole('admin'));
 
 /** What can be granted, with the defaults, for the Manage access screen. */
 usersRouter.get('/access-catalog', (_req, res) => {
-  res.json({ permissions: PERMISSION_CATALOG, defaults: { agent: AGENT_DEFAULTS, admin: ALL_PERMISSIONS } });
+  res.json({ permissions: PERMISSION_CATALOG, defaults: ROLE_DEFAULTS, blocked: { support: SUPPORT_BLOCKED } });
 });
 
 usersRouter.get(
@@ -70,24 +69,29 @@ usersRouter.patch(
   validate({ params: idParams, body: updateBody }),
   asyncHandler(async (req, res) => {
     const body = req.body as z.infer<typeof updateBody>;
-    if (req.params.id === req.user!.id && (body.role === 'agent' || body.active === false)) {
+    const leavesAdmin = body.role !== undefined && body.role !== 'admin';
+    if (req.params.id === req.user!.id && (leavesAdmin || body.active === false)) {
       throw ApiError.badRequest('You cannot remove your own admin access');
     }
     const user = await User.findById(req.params.id);
     if (!user) throw ApiError.notFound('User not found');
-    const demotesAdmin = user.role === 'admin' && (body.role === 'agent' || body.active === false);
+    const demotesAdmin = user.role === 'admin' && (leavesAdmin || body.active === false);
     if (demotesAdmin && (await User.countDocuments({ role: 'admin', active: true })) <= 1) {
       throw ApiError.badRequest('At least one active admin is required');
     }
     const nextRole = body.role ?? user.role;
     if (body.permissions !== undefined && nextRole === 'admin') {
-      throw ApiError.badRequest('Admins always have every permission. Set Access to Agent to customise permissions.');
+      throw ApiError.badRequest('Admins always have every permission. Set Access to Agent or Support to customise permissions.');
+    }
+    if (nextRole === 'support' && body.permissions?.some((p) => (SUPPORT_BLOCKED as string[]).includes(p))) {
+      throw ApiError.badRequest('Support users cannot download or delete. Untick those permissions.');
     }
     // Disabling or changing role signs the user out everywhere.
-    const signOut = body.active === false || (body.role !== undefined && body.role !== user.role);
+    const roleChanged = body.role !== undefined && body.role !== user.role;
+    const signOut = body.active === false || roleChanged;
     Object.assign(user, body);
-    // Promoting to admin clears custom permissions (admins have everything).
-    if (nextRole === 'admin') user.permissions = null as unknown as string[];
+    // A new role starts from that role's defaults; admins have everything.
+    if (nextRole === 'admin' || (roleChanged && body.permissions === undefined)) user.permissions = null as unknown as string[];
     if (signOut) user.tokenVersion += 1;
     await user.save();
     res.json({ user: toPublicUser(user) });
